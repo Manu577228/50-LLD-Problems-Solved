@@ -113,16 +113,21 @@ Common patterns and the problems where they are a natural fit. Use this to pract
 
 ## 📂 Repo Structure
 
-<!-- UPDATE THIS BLOCK to match your real folder layout and names -->
-```text
-50-LLD-Problems-Solved/
-├── Java/        # All 50 solutions in Java
-├── Python/      # All 50 solutions in Python
-├── README.md
-└── LICENSE
-```
+All Java and Python solutions are stored in the
+repository root directory.
 
----
+Each problem has a corresponding Java and Python
+implementation, identified by its problem number.
+
+For example:
+
+- `01.DesignARateLimiter.java`
+- `01.DesignARateLimiter.py`
+- `02.DesignALoadBalancerSystem.java`
+- `02.DesignALoadBalancerSystem.py`
+
+The `README.md` contains the problem descriptions,
+learning roadmap, and contribution guidelines.
 
 ## 📚 All 50 Problems
 

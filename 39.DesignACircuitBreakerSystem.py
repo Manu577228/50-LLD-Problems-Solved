@@ -20,19 +20,27 @@ class CircuitBreaker:
         self.failure_count = 0
         self.state = State.CLOSED
         self.last_failure_time = None
+        self.trial_in_progress = False
+        # Bumped on every state change, so results from older cycles are ignored
+        self.generation = 0
         self.lock = threading.Lock()
 
     def _move_to_open(self):
         self.state = State.OPEN
+        self.generation += 1
+        self.trial_in_progress = False
         self.last_failure_time = time.time()
         print(" STATE CHANGE -> OPEN")
 
     def _move_to_half(self):
         self.state = State.HALF_OPEN
+        self.generation += 1
         print(" STATE CAHNGE -> HALF-OPEN")
 
     def _move_to_closed(self):
         self.state = State.CLOSED
+        self.generation += 1
+        self.trial_in_progress = False
         self.failure_count = 0
         self.last_failure_time = None
         print(" STATE CAHNGE -> CLOSED")
@@ -47,34 +55,50 @@ class CircuitBreaker:
                 return True
             return False
 
-        if self.state == State.HALF_OPEN:
-            return True
+        # HALF_OPEN: only one trial request may run at a time
+        return not self.trial_in_progress
 
     def call(self, func):
         with self.lock:
             if not self._can_pass():
-                print("❌ Request BLOCKED (OPEN STATE)")
+                print(f"❌ Request BLOCKED ({self.state.name} STATE)")
                 return "BLOCKED"
 
+            is_trial = self.state == State.HALF_OPEN
+            if is_trial:
+                self.trial_in_progress = True
+            generation = self.generation
+
         try:
-            result = func() 
-            
+            result = func()
+
             with self.lock:
-                if self.state == State.HALF_OPEN:
-                    self._move_to_closed()
-                self.failure_count = 0
+                if generation == self.generation:
+                    if is_trial:
+                        self._move_to_closed()
+                    else:
+                        self.failure_count = 0
             return result
 
         except Exception as e:
             with self.lock:
-                self.failure_count += 1
-                print(f"⚠️ Failure #{self.failure_count}")
+                if generation == self.generation:
+                    self.failure_count += 1
+                    print(f"⚠️ Failure #{self.failure_count}")
 
-                if self.failure_count >= self.failure_threshold:
-                    self._move_to_open()
+                    if is_trial or self.failure_count >= self.failure_threshold:
+                        self._move_to_open()
 
             return f"ERROR: {str(e)}"
-        
+
+        finally:
+            # Frees the slot after KeyboardInterrupt etc. A finished trial has
+            # already changed the generation, so this cannot touch a newer one.
+            if is_trial:
+                with self.lock:
+                    if generation == self.generation:
+                        self.trial_in_progress = False
+
 class FlakyService:
     def __init__(self):
         self.counter = 0

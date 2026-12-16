@@ -4,75 +4,71 @@
 # Implement the full game loop in a single Python file without external dependencies.”
 
 class TicTacToe:
+    WIN_LINES = (
+        (0, 1, 2), (3, 4, 5), (6, 7, 8),   # rows
+        (0, 3, 6), (1, 4, 7), (2, 5, 8),   # columns
+        (0, 4, 8), (2, 4, 6),              # diagonals
+    )
+
     def __init__(self):
-        self.board = [[" " for _ in range(3)] for _ in range(3)]
+        self.board = [" "] * 9
         self.current_player = "X"
 
     def display_board(self):
-        for row in self.board:
-            print("|".join(row))
-        print("...........")
+        rows = (" | ".join(self.board[i:i + 3]) for i in range(0, 9, 3))
+        print("\n " + "\n---+---+---\n ".join(rows) + "\n")
 
-    def make_move(self, r, c):
-        if r < 0 or r >= 3 or c < 0 or c >= 3:
-            return False, "Invalid Position."
-        
-        if self.board[r][c] != " ":
+    def make_move(self, row, col):
+        if not (0 <= row < 3 and 0 <= col < 3):
+            return False, "Invalid position. Use numbers 1 to 3."
+        index = row * 3 + col
+        if self.board[index] != " ":
             return False, "Cell already taken."
-        
-        self.board[r][c] = self.current_player
+        self.board[index] = self.current_player
         return True, "Move accepted."
-    
+
     def switch_player(self):
         self.current_player = "O" if self.current_player == "X" else "X"
 
     def check_win(self):
-        b = self.board
-        p = self.current_player
-
-        for row in b:
-            if all(cell == p for cell in row):
-                return True
-            
-        for c in range(3):
-            if all(b[r][c] == p for r in range(3)):
-                return True
-            
-        if all(b[i][i] == p for i in range(3)):
-            return True
-        
-        if all(b[i][2 - i] == p for i in range(3)):
-            return True
-        
-        return False
+        return any(
+            all(self.board[i] == self.current_player for i in line)
+            for line in self.WIN_LINES
+        )
 
     def check_draw(self):
-        for r in range(3):
-            for c in range(3):
-                if self.board[r][c] == " ":
-                    return False
-        return True
-    
-game = TicTacToe()                                                 # Create game instance
+        # Call only after check_win()
+        return " " not in self.board
 
-# Predefined move sequence showing X winning diagonally
-moves = [(0, 0), (0, 1), (1, 1), (0, 2), (2, 2)]
+    def read_move(self):
+        while True:
+            text = input(f"Player {self.current_player}, enter row and column (1-3): ")
+            try:
+                row, col = (int(part) - 1 for part in text.split())
+            except ValueError:
+                print("Please enter two numbers, for example: 2 3")
+                continue
+            success, message = self.make_move(row, col)
+            if success:
+                return
+            print(message)
 
-for r, c in moves:
-    print(f"Player {game.current_player} move ({r},{c})")          # Show whose turn & position
-
-    success, msg = game.make_move(r, c)                            # Attempt move
-    print(msg)                                                     # Print move result
-    game.display_board()                                           # Show updated board
-
-    if game.check_win():                                           # Check winning condition
-        print(f"Player {game.current_player} wins!")
-        break
-
-    if game.check_draw():                                          # Check draw condition
-        print("Game is a Draw!")
-        break
-
-    game.switch_player()  
+    def play(self):
+        self.display_board()
+        while True:
+            self.read_move()
+            self.display_board()
+            if self.check_win():
+                print(f"Player {self.current_player} wins!")
+                return
+            if self.check_draw():
+                print("Game is a draw!")
+                return
+            self.switch_player()
 
 
+if __name__ == "__main__":
+    try:
+        TicTacToe().play()
+    except (KeyboardInterrupt, EOFError):
+        print("\nGame cancelled.")

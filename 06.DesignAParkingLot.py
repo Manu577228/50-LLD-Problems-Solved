@@ -2,6 +2,7 @@
 # and slot sizes. The system should allow vehicles to park, unpark, and display the parking status 
 # — all within a single-file.
 
+import math
 import threading
 import time
 import uuid
@@ -64,6 +65,7 @@ class ParkingLot:
         self.levels = levels
         self.ticket_map: Dict[str, Ticket] = {}
         self.plate_map: Dict[str, str] = {}
+        self.issued_ids = set()
         self.lock = threading.Lock()
 
     @classmethod
@@ -84,7 +86,11 @@ class ParkingLot:
         return cls(levels)
     
     def _generate_ticket_id(self) -> str:
-        return str(uuid.uuid4())[:8]
+        # Full UUID, and never reuse an ID that was already issued
+        ticket_id = uuid.uuid4().hex
+        while ticket_id in self.issued_ids:
+            ticket_id = uuid.uuid4().hex
+        return ticket_id
     
     def park_vehicle(self, vehicle: Vehicle) -> Optional[Ticket]:
         with self.lock:
@@ -95,9 +101,10 @@ class ParkingLot:
             for lvl in self.levels:
                 for slot in lvl.slots:
                     if slot.fits(vehicle):
-                        slot.occupied_by = vehicle
                         ticket_id = self._generate_ticket_id()
                         t = Ticket(ticket_id, vehicle.plate, slot.slot_id, time.time())
+                        slot.occupied_by = vehicle
+                        self.issued_ids.add(ticket_id)
                         self.ticket_map[ticket_id] = t
                         self.plate_map[vehicle.plate] = ticket_id
                         return t
@@ -114,9 +121,11 @@ class ParkingLot:
                         slot.occupied_by = None
                         break
 
-            parked_seconds = time.time() - t.parked_at
-            hours = int((parked_seconds + 3599) // 3600)
-            fee = hours * 10 if hours > 0 else 10
+            # The system clock can move backwards, so never go below zero
+            parked_seconds = max(0.0, time.time() - t.parked_at)
+            # Every started hour is charged, with a one-hour minimum
+            hours = max(1, math.ceil(parked_seconds / 3600))
+            fee = hours * 10
             del self.ticket_map[ticket_id]
             if t.plate in self.plate_map:
                 del self.plate_map[t.plate]
@@ -198,9 +207,3 @@ def demo_scenario():
 
 if __name__ == "__main__":
     demo_scenario()
-
-
-        
-        
-        
-

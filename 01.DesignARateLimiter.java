@@ -36,6 +36,7 @@ public class RateLimiter {
     }
 
     public RateLimiter(int defaultMaxRequests, double defaultWindowSeconds) {
+        validateLimit(defaultMaxRequests, defaultWindowSeconds);
         this.defaultMaxRequests = defaultMaxRequests;
         this.defaultWindowSeconds = defaultWindowSeconds;
         this.store = new ConcurrentHashMap<>();
@@ -43,7 +44,17 @@ public class RateLimiter {
         this.limits = new ConcurrentHashMap<>();
     }
 
+    private static void validateLimit(int maxRequests, double windowSeconds) {
+        if (maxRequests < 0) {
+            throw new IllegalArgumentException("maxRequests must be non-negative");
+        }
+        if (windowSeconds <= 0) {
+            throw new IllegalArgumentException("windowSeconds must be positive");
+        }
+    }
+
     public void setLimit(String key, int maxRequests, double windowSeconds) {
+        validateLimit(maxRequests, windowSeconds);
         limits.put(key, new Limit(maxRequests, windowSeconds));
     }
 
@@ -51,44 +62,46 @@ public class RateLimiter {
         return limits.getOrDefault(key, new Limit(defaultMaxRequests, defaultWindowSeconds));
     }
 
-    public boolean allowRequest(String key) {
-        long now = System.nanoTime();
-        Limit limit = getLimit(key);
-        double windowNanos = limit.windowSeconds * 1e9;
+    private static void evictExpired(Deque<Long> q, long now, double windowNanos) {
+        long boundary = now - (long) windowNanos;
+        while (!q.isEmpty() && q.peekFirst() <= boundary) {
+            q.pollFirst();
+        }
+    }
 
+    public boolean allowRequest(String key) {
         ReentrantLock lock = locks.computeIfAbsent(key, k -> new ReentrantLock());
         lock.lock();
         try {
+            long now = System.nanoTime();
+            Limit limit = getLimit(key);
+            double windowNanos = limit.windowSeconds * 1e9;
             Deque<Long> q = store.computeIfAbsent(key, k -> new ArrayDeque<>());
-            long boundary = now - (long) windowNanos;
-
-            while (!q.isEmpty() && q.peekFirst() <= boundary) {
-                q.pollFirst();
-            }
+            evictExpired(q, now, windowNanos);
 
             if (q.size() < limit.maxRequests) {
                 q.addLast(now);
                 return true;
-            } else {
-                return false;
             }
+            return false;
         } finally {
             lock.unlock();
         }
     }
 
-    public synchronized Usage getUsage(String key) {
-        long now = System.nanoTime();
-        Limit limit = getLimit(key);
-        double windowNanos = limit.windowSeconds * 1e9;
+    public Usage getUsage(String key) {
         ReentrantLock lock = locks.computeIfAbsent(key, k -> new ReentrantLock());
         lock.lock();
         try {
-            Deque<Long> q = store.computeIfAbsent(key, k -> new ArrayDeque<>());
-            long boundary = now - (long) windowNanos;
-            while (!q.isEmpty() && q.peekFirst() <= boundary) {
-                q.pollFirst();
+            Deque<Long> q = store.get(key);
+            if (q == null || q.isEmpty()) {
+                return new Usage(0, 0.0);
             }
+            long now = System.nanoTime();
+            Limit limit = getLimit(key);
+            double windowNanos = limit.windowSeconds * 1e9;
+            evictExpired(q, now, windowNanos);
+
             int count = q.size();
             double ttl = 0.0;
             if (!q.isEmpty()) {

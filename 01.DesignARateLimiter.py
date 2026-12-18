@@ -6,49 +6,75 @@ import time
 from collections import defaultdict, deque
 
 class RateLimiter:
-    def __init__(self, default_max_requests: int, default_window_seconds):
-        self.default_max = int(default_max_requests)
-        self.default_window = float(default_window_seconds)
+    def __init__(self, default_max_requests: int, default_window_seconds, clock=time.monotonic):
+        default_max, default_window = self._validate_limit(default_max_requests, default_window_seconds)
+        self.default_max = default_max
+        self.default_window = default_window
+        self._clock = clock
         self.store = defaultdict(deque)
-        self.locks = defaultdict(threading.Lock)
+        self.locks = {}
         self.limits = {}
+        self._meta_lock = threading.Lock()
+
+    @staticmethod
+    def _validate_limit(max_requests: int, window_seconds: float):
+        max_req = int(max_requests)
+        window = float(window_seconds)
+        if max_req < 0:
+            raise ValueError("max_requests must be non-negative")
+        if window <= 0:
+            raise ValueError("window_seconds must be positive")
+        return max_req, window
 
     def set_limit(self, key, max_requests: int, window_seconds: float):
-        self.limits[key] = (int(max_requests), float(window_seconds))
+        limit = self._validate_limit(max_requests, window_seconds)
+        with self._meta_lock:
+            self.limits[key] = limit
 
     def _get_limit(self, key):
-        return self.limits.get(key, (self.default_max, self.default_window))
-    
-    def allow_request(self, key) -> bool:
-        now = time.monotonic()
-        max_requests, window_seconds = self._get_limit(key)
+        with self._meta_lock:
+            return self.limits.get(key, (self.default_max, self.default_window))
 
-        lock = self.locks[key]
+    def _get_lock(self, key) -> threading.Lock:
+        with self._meta_lock:
+            lock = self.locks.get(key)
+            if lock is None:
+                lock = threading.Lock()
+                self.locks[key] = lock
+            return lock
+
+    @staticmethod
+    def _evict_expired(q: deque, now: float, window_seconds: float):
+        boundary = now - window_seconds
+        while q and q[0] <= boundary:
+            q.popleft()
+
+    def allow_request(self, key) -> bool:
+        lock = self._get_lock(key)
         with lock:
+            now = self._clock()
+            max_requests, window_seconds = self._get_limit(key)
             q = self.store[key]
-            boundary = now - window_seconds
-            while q and q[0] <= boundary:
-                q.popleft()
+            self._evict_expired(q, now, window_seconds)
 
             if len(q) < max_requests:
                 q.append(now)
                 return True
-            else:
-                return False
-            
+            return False
+
     def get_usage(self, key):
-        now = time.monotonic()
-        max_requests, window_seconds = self._get_limit(key)
-        lock = self.locks[key]
+        lock = self._get_lock(key)
         with lock:
-            q = self.store[key]
-            boundary = now - window_seconds
-            while q and q[0] <= boundary:
-                q.popleft()
+            now = self._clock()
+            _, window_seconds = self._get_limit(key)
+            q = self.store.get(key)
+            if not q:
+                return (0, 0.0)
+            self._evict_expired(q, now, window_seconds)
             count = len(q)
 
             if not q:
-                return(0, 0.0)
+                return (0, 0.0)
             oldest = q[0]
             ttl = max(0.0, (oldest + window_seconds) - now)
             return (count, ttl)

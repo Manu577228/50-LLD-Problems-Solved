@@ -58,23 +58,24 @@ public class LoadBalancerDemo {
         String algo;
         AtomicInteger rrIndex = new AtomicInteger(0);
         List<String> weightedQueue = Collections.synchronizedList(new ArrayList<>());
+        List<String> weightedPlan = new ArrayList<>();
         Random rand = new Random();
 
         LoadBalancer(String algo) {
             this.algo = algo;
         }
 
-        void addServer(Server s) {
+        synchronized void addServer(Server s) {
             servers.put(s.id, s);
             rebuildWeightedQueue();
         }
 
-        void removeServer(String id) {
+        synchronized void removeServer(String id) {
             servers.remove(id);
             rebuildWeightedQueue();
         }
 
-        void setAlgorithm(String algo) {
+        synchronized void setAlgorithm(String algo) {
             this.algo = algo;
             rrIndex.set(0);
         }
@@ -86,18 +87,40 @@ public class LoadBalancerDemo {
             return list;
         }
 
-        void rebuildWeightedQueue() {
-            weightedQueue.clear();
-            for (Server s : servers.values()) {
+        List<String> currentWeightedPlan() {
+            List<String> plan = new ArrayList<>();
+            List<Server> ordered = new ArrayList<>(servers.values());
+            ordered.sort(Comparator.comparing(s -> s.id));
+            for (Server s : ordered) {
                 if (s.healthy) {
                     int count = Math.min(s.weight, 10); // capped for demo
                     for (int i = 0; i < count; i++)
-                        weightedQueue.add(s.id);
+                        plan.add(s.id);
                 }
             }
+            return plan;
         }
 
-        Server selectServer() {
+        synchronized void rebuildWeightedQueue() {
+            weightedPlan = currentWeightedPlan();
+            weightedQueue.clear();
+            weightedQueue.addAll(weightedPlan);
+        }
+
+        synchronized Server selectServer() {
+            if ("weighted_round_robin".equals(algo)) {
+                for (int attempt = 0; attempt <= servers.size(); attempt++) {
+                    if (!currentWeightedPlan().equals(weightedPlan))
+                        rebuildWeightedQueue();
+                    if (weightedQueue.isEmpty()) return null;
+                    String sid = weightedQueue.remove(0);
+                    weightedQueue.add(sid);
+                    Server server = servers.get(sid);
+                    if (server != null && server.healthy) return server;
+                    rebuildWeightedQueue();
+                }
+                return null;
+            }
             List<Server> healthy = healthyServers();
             if (healthy.isEmpty()) return null;
 
@@ -105,13 +128,6 @@ public class LoadBalancerDemo {
                 case "round_robin":
                     int idx = rrIndex.getAndIncrement() % healthy.size();
                     return healthy.get(idx);
-
-                case "weighted_round_robin":
-                    if (weightedQueue.isEmpty()) rebuildWeightedQueue();
-                    if (weightedQueue.isEmpty()) return null;
-                    String sid = weightedQueue.remove(0);
-                    weightedQueue.add(sid);
-                    return servers.get(sid);
 
                 case "least_connections":
                     return Collections.min(healthy, Comparator.comparingInt(s -> s.activeConn.get()));
@@ -151,7 +167,6 @@ public class LoadBalancerDemo {
                             System.out.println("[Health] " + s.id + " marked HEALTHY");
                         }
                     }
-                    rebuildWeightedQueue();
                     try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
                 }
             }).start();

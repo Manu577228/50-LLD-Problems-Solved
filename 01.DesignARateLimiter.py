@@ -1,6 +1,7 @@
 # Design and implement a thread-safe Rate Limiter that restricts the number of incoming r
 # equests per user (or key) within a given time window.
 
+import math
 import threading
 import time
 from collections import defaultdict, deque
@@ -22,8 +23,8 @@ class RateLimiter:
         window = float(window_seconds)
         if max_req < 0:
             raise ValueError("max_requests must be non-negative")
-        if window <= 0:
-            raise ValueError("window_seconds must be positive")
+        if not math.isfinite(window) or window <= 0:
+            raise ValueError("window_seconds must be a finite positive number")
         return max_req, window
 
     def set_limit(self, key, max_requests: int, window_seconds: float):

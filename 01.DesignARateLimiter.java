@@ -48,8 +48,8 @@ public class RateLimiter {
         if (maxRequests < 0) {
             throw new IllegalArgumentException("maxRequests must be non-negative");
         }
-        if (windowSeconds <= 0) {
-            throw new IllegalArgumentException("windowSeconds must be positive");
+        if (!Double.isFinite(windowSeconds) || windowSeconds <= 0) {
+            throw new IllegalArgumentException("windowSeconds must be a finite positive number");
         }
     }
 

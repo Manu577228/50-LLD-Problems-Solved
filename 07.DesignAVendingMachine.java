@@ -37,10 +37,12 @@ class Inventory {
     private final Map<String, Product> products = new HashMap<>();
 
     public void addProduct(Product p) {
-        products.putIfAbsent(p.code, p);
         if (products.containsKey(p.code)) {
             Product existing = products.get(p.code);
             existing.qty += p.qty;
+        }
+        else {
+            products.put(p.code, p);
         }
     }
 
@@ -168,12 +170,12 @@ class VendingMachine {
                 return;
             }
             int changeNeeded = total - price;
-            cashbox.acceptPayment(payment);
             Map<Integer, Integer> changeMap = new LinkedHashMap<>();
             if (!cashbox.makeChange(changeNeeded, changeMap)) {
                 out.println("FAILED: Cannot provide change. Transaction canceled.");
                 return;
             }
+            cashbox.acceptPayment(payment);
             p.qty--;
             out.println("Dispensed: " + p.name);
             if (changeMap.isEmpty()) out.println("No change.");

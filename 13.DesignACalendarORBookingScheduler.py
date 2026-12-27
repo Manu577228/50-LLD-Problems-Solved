@@ -15,6 +15,13 @@ class Calendar:
         self.bookings = []
 
     def add_booking(self, bid, title, start, end):
+        if start >= end:
+            print(" Invalid time range. Start time must be before end time.")
+            return False
+        for b in self.bookings:
+            if b.id == bid:
+                print(f" Booking id {bid} is already present. Please use a unique booking id.")
+                return False
         new_booking = Booking(bid, title, start, end)
 
         for b in self.bookings:

@@ -50,6 +50,16 @@ class CalendarScheduler {
 
     // Adds a booking if no overlap exists
     public boolean addBooking(int id, String title, double start, double end) {
+        if (start >= end){
+            System.out.println("❌ Invalid time range. Start time must be before end time.");
+            return false;
+        }
+        for (Booking b: bookings){
+            if (b.id == id){
+                System.out.println("❌ Booking id " + id +" is already present. Please use a unique booking id.");
+                return false;
+            }
+        }
         Booking newBooking = new Booking(id, title, start, end);
 
         // Check overlap with existing bookings

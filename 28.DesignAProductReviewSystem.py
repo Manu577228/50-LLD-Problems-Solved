@@ -20,6 +20,8 @@ class Product:
 
     def add_review(self, review):
         with self.lock:
+            if not 1 <= review.rating <= 5:
+                raise ValueError("Rating must be between 1 and 5.")
             self.reviews.append(review)
             self.total_rating += review.rating
 

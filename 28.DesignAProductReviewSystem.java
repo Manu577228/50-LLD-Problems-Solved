@@ -114,6 +114,9 @@ class Product {
     void addReview(Review review) {
         lock.lock();
         try {
+            if (review.rating < 1 || review.rating > 5) {
+                throw new IllegalArgumentException("Rating must be between 1 and 5.");
+            }
             reviews.add(review);
             totalRating += review.rating;
         } finally {

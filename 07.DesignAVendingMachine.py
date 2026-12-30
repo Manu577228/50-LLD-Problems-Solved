@@ -40,7 +40,9 @@ class CashBox:
 
     def add_coins(self, denom: int, count: int):
         if denom not in self.coins:
-            raise ValueError("Unsupported denomination")
+            raise ValueError(f"Unsupported denomination: {denom}")
+        if count<=0:
+            raise ValueError(f"Unsupported count for denomination {denom}: {count}")
         self.coins[denom] += count
 
     def total_cents(self) -> int:
@@ -66,10 +68,19 @@ class CashBox:
             self.coins[d] -= c
         return True, to_give
     
-    def accept_payment(self, payment: Dict[int, int]):
+    def validate_and_total_payment(self, payment: Dict[int, int]) -> int:
+        total = 0
         for d, c in payment.items():
             if d not in self.coins:
-                raise ValueError("Unsupported denomination")
+                raise ValueError(f"Unsupported denomination: {d}")
+            if c <= 0:
+                raise ValueError(f"Unsupported count for denomination {d}: {c}")
+            total += d * c
+        return total
+    
+    def accept_payment(self, payment: Dict[int, int]):
+        self.validate_and_total_payment(payment)
+        for d, c in payment.items():
             self.coins[d] += c
 
 class VendingMachine:
@@ -95,6 +106,9 @@ class VendingMachine:
             print(p)
 
     def restock(self, code: str, qty: int):
+        if(qty<=0):
+            print(f"Unsupported Quantity {qty}")
+            return
         with self.lock:
             p = self.inventory.get_product(code)
             if not p:
@@ -109,8 +123,11 @@ class VendingMachine:
             print(f"Refilled {count} coins of {denom} cents")
 
     def purchase(self, code:str, payment: Dict[int, int]):
-        total = sum(d * c for d, c in payment.items())
         with self.lock:
+            try:
+                total = self.cashbox.validate_and_total_payment(payment)
+            except ValueError as e:
+                return False, str(e)
             product = self.inventory.get_product(code)
             if not product:
                 return False, "Product not Found."
@@ -153,6 +170,8 @@ def demo():
                 for part in filter(None, map(str.strip, entry.split(","))):
                     d_s, c_s = part.split(":")
                     d = int(d_s); c = int(c_s)
+                    if c <= 0:
+                        raise ValueError(f"Unsupported count for denomination {d}: {c}")
                     payment[d] = payment.get(d, 0) + c
                 ok, result = vm.purchase(code, payment)
                 if not ok:

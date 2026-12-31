@@ -44,9 +44,21 @@ def max_length(n):
 
 
 def email_validator(value):
+    email = str(value)
     pattern = r"^[\w\.-]+@[\w\.-]+\.\w+$"
-    if not re.match(pattern, str(value)):
+
+    if not re.match(pattern, email):
         return "Invalid email format"
+
+    local_part = email.split("@", 1)[0]
+
+    if (
+        local_part.startswith(".")
+        or local_part.endswith(".")
+        or ".." in local_part
+    ):
+        return "Invalid email format"
+
     return True
 
 

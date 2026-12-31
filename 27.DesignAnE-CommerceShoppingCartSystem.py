@@ -25,6 +25,9 @@ class ShoppingCart:
         self.lock = threading.Lock()
 
     def add_product(self, product, qty = 1):
+        if qty<=0:
+           print(f"Invalid quantity: {qty}. Quantity must be positive.")
+           return
         with self.lock:
             if product.id in self.items:
                 self.items[product.id].quantity += qty

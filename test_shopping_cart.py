@@ -27,10 +27,11 @@ class TestAddProductQuantity(unittest.TestCase):
         self.cart.add_product(self.laptop, 1)
         self.cart.add_product(self.laptop, -1)
         self.assertEqual(self.cart.items[1].quantity, 1)
-def test_valid_quantity_increases_existing_product(self):
-    self.cart.add_product(self.laptop, 1)
-    self.cart.add_product(self.laptop, 2)
-    self.assertEqual(self.cart.items[1].quantity, 3)
+
+    def test_valid_quantity_increases_existing_product(self):
+       self.cart.add_product(self.laptop, 1)
+       self.cart.add_product(self.laptop, 2)
+       self.assertEqual(self.cart.items[1].quantity, 3)
 
 if __name__ == "__main__":
     unittest.main()

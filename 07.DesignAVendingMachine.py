@@ -120,12 +120,12 @@ class VendingMachine:
             if total < price:
                 return False, "Insufficient money."
             change_needed = total - price
-            self.cashbox.accept_payment(payment)
+            # First check if change can be made BEFORE accepting payment
             success, change_map = self.cashbox.make_change(change_needed)
             if not success:
-                for d, c in payment.items():
-                    self.cashbox.coins[d] -= c
                 return False, "Cannot provide change."
+            # Only accept payment AFTER change is confirmed available
+            self.cashbox.accept_payment(payment)
             product.qty -= 1
             return True, {"product": product.name, "change_map": change_map}
 

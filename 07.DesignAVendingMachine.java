@@ -37,9 +37,10 @@ class Inventory {
     private final Map<String, Product> products = new HashMap<>();
 
     public void addProduct(Product p) {
-        products.putIfAbsent(p.code, p);
-        if (products.containsKey(p.code)) {
-            Product existing = products.get(p.code);
+        Product existing = products.get(p.code);
+        if (existing == null) {
+            products.put(p.code, p);
+        } else {
             existing.qty += p.qty;
         }
     }
@@ -168,12 +169,13 @@ class VendingMachine {
                 return;
             }
             int changeNeeded = total - price;
-            cashbox.acceptPayment(payment);
             Map<Integer, Integer> changeMap = new LinkedHashMap<>();
             if (!cashbox.makeChange(changeNeeded, changeMap)) {
                 out.println("FAILED: Cannot provide change. Transaction canceled.");
                 return;
             }
+            // Only accept payment AFTER change is confirmed available
+            cashbox.acceptPayment(payment);
             p.qty--;
             out.println("Dispensed: " + p.name);
             if (changeMap.isEmpty()) out.println("No change.");
@@ -188,7 +190,7 @@ class VendingMachine {
     }
 }
 
-public class Main {
+class DesignAVendingMachine {
     public static void main(String[] args) throws Exception {
         BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
         PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)), true);

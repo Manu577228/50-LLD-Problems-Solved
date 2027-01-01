@@ -88,9 +88,17 @@ class Review {
 
     // Constructor initializes the review
     Review(String userName, int rating, String comment) {
+        validateRating(rating);
         this.userName = userName;
         this.rating = rating;
         this.comment = comment;
+    }
+
+    // Validates rating is between 1 and 5
+    private static void validateRating(int rating) {
+        if (rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("Rating must be between 1 and 5 (inclusive).");
+        }
     }
 }
 
@@ -189,7 +197,7 @@ class ReviewSystem {
 // ------------------------------------------------------------
 //  DEMO EXECUTION
 // ------------------------------------------------------------
-public class ProductReviewSystem {
+class DesignAProductReviewSystem {
     public static void main(String[] args) {
 
         // Create the review system

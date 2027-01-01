@@ -6,9 +6,15 @@ import threading
 
 class Review:
     def __init__(self, user_name, rating, comment):
+        self._validate_rating(rating)
         self.user_name = user_name
         self.rating = rating
         self.comment = comment
+
+    @staticmethod
+    def _validate_rating(rating):
+        if not isinstance(rating, int) or rating < 1 or rating > 5:
+            raise ValueError("Rating must be an integer between 1 and 5 (inclusive).")
 
 class Product:
     def __init__(self, pid, name):

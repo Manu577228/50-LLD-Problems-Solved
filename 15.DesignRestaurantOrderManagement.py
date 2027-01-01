@@ -24,15 +24,31 @@ class Restaurant:
         self.lock = Lock()
 
     def add_menu_item(self, item_id, name, price):
+        if price < 0:
+            raise ValueError("Price cannot be negative")
+
         self.menu_items[item_id] = MenuItem(item_id, name, price)
 
     def place_order(self, order_id, item_ids):
         with self.lock:
-            items = [self.menu_items[i] for i in item_ids if i in self.menu_items]
+            item_ids = list(item_ids)
+
+            if not item_ids:
+                raise ValueError("Order must contain at least one item")
+
+            invalid_ids = [
+                item_id for item_id in item_ids
+                if item_id not in self.menu_items
+            ]
+
+            if invalid_ids:
+                raise ValueError(f"Invalid menu item IDs: {invalid_ids}")
+
+            items = [self.menu_items[item_id] for item_id in item_ids]
             order = Order(order_id, items)
             self.orders[order_id] = order
             return order
-        
+
     def update_order_status(self, order_id, new_status):
         with self.lock:
             if order_id in self.orders:

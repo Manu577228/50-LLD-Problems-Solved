@@ -16,7 +16,7 @@ class PercentageDiscount implements DiscountStrategy {
 
     @Override
     public double apply(double total) {
-        return total - (total * percent / 100);
+        return Math.max(0, total - (total * percent / 100));
     }
 }
 
@@ -69,6 +69,20 @@ class CouponManager {
     // Factory-based coupon creation
     public void createCoupon(String id, String type, double amount,
                              int daysValid, double minOrder, int maxUses) {
+
+        if (!type.equals("percent") && !type.equals("flat")) {
+            throw new IllegalArgumentException("Coupon type must be \"percent\" or \"flat\"");
+        }
+
+        if (type.equals("percent")) {
+            if (amount < 0 || amount > 100) {
+                throw new IllegalArgumentException("Percentage must be between 0 and 100");
+            }
+        } else {
+            if (amount < 0) {
+                throw new IllegalArgumentException("Flat discount amount must be non-negative");
+            }
+        }
 
         LocalDateTime expiry = LocalDateTime.now().plus(daysValid, ChronoUnit.DAYS);
 
@@ -126,7 +140,7 @@ class Result {
 }
 
 // ---------- DEMO MAIN ----------
-public class Main {
+class DesignACouponORDiscountManagerSystem {
     public static void main(String[] args) {
 
         CouponManager mgr = CouponManager.getInstance();

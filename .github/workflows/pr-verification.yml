@@ -62,6 +62,18 @@ jobs:
               trap - EXIT
               continue
             fi
+            # CalendarTest depends on package-private classes in the numbered demo.
+            # Rename the public-class source in a temporary directory before compiling.
+            if [ "$file" = "CalendarTest.java" ]; then
+              tmp=$(mktemp -d)
+              trap 'rm -rf "$tmp"' EXIT
+              cp 13.DesignACalendarORBookingScheduler.java "$tmp/CalendarDemo.java"
+              javac -d "$tmp/out" "$tmp/CalendarDemo.java" CalendarTest.java
+              java -cp "$tmp/out" CalendarTest
+              rm -rf "$tmp"
+              trap - EXIT
+              continue
+            fi
             tmp=$(mktemp -d)
             # This repository uses numbered filenames, sometimes containing public classes.
             class=$(sed -nE 's/.*public[[:space:]]+class[[:space:]]+([A-Za-z_][A-Za-z_0-9]*).*/\1/p' "$file" | head -n1)

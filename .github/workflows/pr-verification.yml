@@ -44,7 +44,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin "${{ github.base_ref || 'master' }}" --depth=1 || true
+          # Checkout already fetched full history; do not shallow-fetch and truncate it.
+          git fetch origin "${{ github.base_ref || 'master' }}"
           base=$(git merge-base HEAD "origin/${{ github.base_ref || 'master' }}")
           git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.java' > /tmp/changed-java.txt
           while IFS= read -r file; do

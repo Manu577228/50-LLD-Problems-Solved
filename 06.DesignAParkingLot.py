@@ -22,7 +22,9 @@ VEHICLE_TO_MIN_SLOT = {
 
 class Vehicle:
     def __init__(self, plate:str, vtype: VehicleType):
-        self.plate = plate
+        if not isinstance(plate, str) or not plate.strip():
+            raise ValueError("License plate cannot be empty or whitespace-only")
+        self.plate = plate.strip()
         self.vtype = vtype
 
     def __repr__(self):
@@ -88,25 +90,27 @@ class ParkingLot:
     def _generate_ticket_id(self) -> str:
         # Full UUID, and never reuse an ID that was already issued
         ticket_id = uuid.uuid4().hex
-        while ticket_id in self.issued_ids:
-            ticket_id = uuid.uuid4().hex
-        return ticket_id
-    
-    def park_vehicle(self, vehicle: Vehicle) -> Optional[Ticket]:
+        
+            def park_vehicle(self, vehicle: Vehicle) -> Optional[Ticket]:
+        normalized_plate = vehicle.plate.strip() if isinstance(vehicle.plate, str) else ""
+        if not normalized_plate:
+            raise ValueError("License plate cannot be empty or whitespace-only")
+        vehicle.plate = normalized_plate
+
         with self.lock:
-            if vehicle.plate in self.plate_map:
-                tid = self.plate_map[vehicle.plate]
+            if normalized_plate in self.plate_map:
+                tid = self.plate_map[normalized_plate]
                 return self.ticket_map.get(tid)
             
             for lvl in self.levels:
                 for slot in lvl.slots:
                     if slot.fits(vehicle):
                         ticket_id = self._generate_ticket_id()
-                        t = Ticket(ticket_id, vehicle.plate, slot.slot_id, time.time())
+                        t = Ticket(ticket_id, normalized_plate, slot.slot_id, time.time())
                         slot.occupied_by = vehicle
                         self.issued_ids.add(ticket_id)
                         self.ticket_map[ticket_id] = t
-                        self.plate_map[vehicle.plate] = ticket_id
+                        self.plate_map[normalized_plate] = ticket_id
                         return t
             return None
                     
@@ -131,7 +135,7 @@ class ParkingLot:
                 del self.plate_map[t.plate]
             return {"ticket": t, "fee": fee, "duration_seconds": int(parked_seconds)}
         
-    def status(self) -> dict:
+        def status(self) -> dict:
         with self.lock:
             total = 0
             free = 0
@@ -147,11 +151,17 @@ class ParkingLot:
             return {"total_slots": total, "free_slots": free, "occupied": occupied, "per_level": per_level}
         
     def find_by_plate(self, plate: str) -> Optional[Ticket]:
+        if not isinstance(plate, str):
+            return None
+        normalized_plate = plate.strip()
+        if not normalized_plate:
+            return None
         with self.lock:
-            tid = self.plate_map.get(plate)
+            tid = self.plate_map.get(normalized_plate)
             if tid:
                 return self.ticket_map.get(tid)
             return None
+
         
     def dump_slots(self) -> str:
         with self.lock:

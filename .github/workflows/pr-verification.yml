@@ -44,12 +44,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin "${{ github.base_ref || 'master' }}" --depth=1 || true
+          # Checkout already fetched full history; do not shallow-fetch and truncate it.
+          git fetch origin "${{ github.base_ref || 'master' }}"
           base=$(git merge-base HEAD "origin/${{ github.base_ref || 'master' }}")
           git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.java' > /tmp/changed-java.txt
           while IFS= read -r file; do
             [ -f "$file" ] || continue
             echo "Checking $file"
+            # The vending machine test depends on package-private classes in its example.
+            # Compile both sources together and execute the regression test.
+            if [ "$file" = "Test07VendingMachine.java" ]; then
+              tmp=$(mktemp -d)
+              trap 'rm -rf "$tmp"' EXIT
+              javac -d "$tmp" 07.DesignAVendingMachine.java Test07VendingMachine.java
+              java -cp "$tmp" Test07VendingMachine
+              rm -rf "$tmp"
+              trap - EXIT
+              continue
+            fi
+            # CalendarTest depends on package-private classes in the numbered demo.
+            # Rename the public-class source in a temporary directory before compiling.
+            if [ "$file" = "CalendarTest.java" ]; then
+              tmp=$(mktemp -d)
+              trap 'rm -rf "$tmp"' EXIT
+              cp 13.DesignACalendarORBookingScheduler.java "$tmp/CalendarDemo.java"
+              javac -d "$tmp/out" "$tmp/CalendarDemo.java" CalendarTest.java
+              java -cp "$tmp/out" CalendarTest
+              rm -rf "$tmp"
+              trap - EXIT
+              continue
+            fi
             tmp=$(mktemp -d)
             # This repository uses numbered filenames, sometimes containing public classes.
             class=$(sed -nE 's/.*public[[:space:]]+class[[:space:]]+([A-Za-z_][A-Za-z_0-9]*).*/\1/p' "$file" | head -n1)

@@ -54,6 +54,7 @@ class LoadBalancer:
         self.algorithm = algorithm
         self.rr_index = 0
         self.weighted_queue = deque()
+        self._weighted_plan = ()
 
     def add_server(self, server: Server):
         with self.lock:
@@ -67,12 +68,12 @@ class LoadBalancer:
                 self._rebuild_weighted_queue()
 
     def _rebuild_weighted_queue(self):
-        self.weighted_queue.clear()
-        for s in self.servers.values():
-            if s.healthy:
-                cap = min(s.weight, 10)
-                for _ in range(cap):
-                    self.weighted_queue.append(s.id)
+        self._weighted_plan = self._current_weighted_plan()
+        self.weighted_queue = deque(self._weighted_plan)
+
+    def _current_weighted_plan(self):
+        return tuple(s.id for s in self.servers.values() if s.healthy
+                     for _ in range(max(0, min(s.weight, 10))))
 
     def set_algorithm(self, algo: str):
         with self.lock:
@@ -84,6 +85,21 @@ class LoadBalancer:
             return [s for s in self.servers.values() if s.healthy]
         
     def select_server(self) -> Server:
+        if self.algorithm == 'weighted_round_robin':
+            with self.lock:
+                for _ in range(len(self.servers) + 1):
+                    if self._current_weighted_plan() != self._weighted_plan:
+                        self._rebuild_weighted_queue()
+                    if not self.weighted_queue:
+                        return None
+                    sid = self.weighted_queue[0]
+                    self.weighted_queue.rotate(-1)
+                    server = self.servers.get(sid)
+                    if server is not None and server.healthy:
+                        return server
+                    self._rebuild_weighted_queue()
+                return None
+
         healthy = self._get_healthy_servers_list()
         if not healthy:
             return None
@@ -94,16 +110,6 @@ class LoadBalancer:
                 self.rr_index += 1
             return healthy[idx]
         
-        elif self.algorithm == 'weighted_round_robin':
-            with self.lock:
-                if not self.weighted_queue:
-                    self._rebuild_weighted_queue()
-                if not self.weighted_queue:
-                    return None
-                sid = self.weighted_queue[0]
-                self.weighted_queue.rotate(-1)
-                return self.servers.get(sid)
-            
         elif self.algorithm == 'least_connections':
             chosen = min(healthy, key = lambda s : s.active_conn)
             return chosen
@@ -142,8 +148,6 @@ class LoadBalancer:
                 elif not s.healthy and random.random() < 0.3:
                     s.mark_healthy()
                     print(f"[Health] Server {s.id} marked HEALTHY")
-            with self.lock:
-                self._rebuild_weighted_queue()
             time.sleep(1.0)
 
     def snapshot(self):

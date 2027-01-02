@@ -67,10 +67,14 @@ class AuctionManager:
         if not auc:
             return "Auction not found."
         
-        if auc.highest_bidder is None:
-            return "No bids placed. Auction ended with no winner."
-        
-        return f"Winner: {auc.highest_bidder} with bid {auc.highest_bid}"
+        with auc.lock:
+            if auc.is_active():
+                return "Auction is still active."
+
+            if auc.highest_bidder is None:
+                return "No bids placed. Auction ended with no winner."
+            
+            return f"Winner: {auc.highest_bidder} with bid {auc.highest_bid}"
     
 if __name__ == "__main__":
 

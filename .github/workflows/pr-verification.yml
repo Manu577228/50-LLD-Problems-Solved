@@ -1,0 +1,64 @@
+name: PR verification
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python syntax and regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Python syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import ast
+          for path in Path('.').rglob('*.py'):
+              if '.git' not in path.parts:
+                  ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+          PY
+      - name: Run unittest regression tests
+        run: python -m unittest discover -s . -p 'test*.py' -v
+
+  java:
+    name: Compile changed Java examples
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile modified Java examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin "${{ github.base_ref || 'master' }}" --depth=1 || true
+          base=$(git merge-base HEAD "origin/${{ github.base_ref || 'master' }}")
+          git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.java' > /tmp/changed-java.txt
+          while IFS= read -r file; do
+            [ -f "$file" ] || continue
+            echo "Checking $file"
+            tmp=$(mktemp -d)
+            # This repository uses numbered filenames, sometimes containing public classes.
+            class=$(sed -nE 's/.*public[[:space:]]+class[[:space:]]+([A-Za-z_][A-Za-z_0-9]*).*/\1/p' "$file" | head -n1)
+            if [ -n "$class" ]; then
+              cp "$file" "$tmp/$class.java"
+              javac -d "$tmp/out" "$tmp/$class.java"
+            else
+              cp "$file" "$tmp/Example.java"
+              javac -d "$tmp/out" "$tmp/Example.java"
+            fi
+            rm -rf "$tmp"
+          done < /tmp/changed-java.txt

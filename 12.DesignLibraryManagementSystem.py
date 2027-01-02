@@ -28,6 +28,9 @@ class Library:
         self.users = {}
 
     def add_book(self, book_id, title, author):
+        if not title.strip() or not author.strip():
+            print("Book title and author cannot be blank.")
+            return
         if book_id not in self.books:
             self.books[book_id] = Book(book_id, title, author)
             print(f"Book '{title}' added successfully!")
@@ -35,6 +38,9 @@ class Library:
             print("Book ID already exists.")
 
     def register_user(self, user_id, name):
+        if not name.strip():
+            print("User name cannot be blank.")
+            return
         if user_id not in self.users:
             self.users[user_id] = User(user_id, name)
             print(f"User '{name}' registered successfully")

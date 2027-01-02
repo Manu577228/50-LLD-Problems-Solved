@@ -56,6 +56,31 @@ class ParkingLotTests(unittest.TestCase):
         self.assertEqual(len(tickets), 6)
         self.assertEqual(len({t.slot_id for t in tickets}), 6)
 
+    def test_reject_empty_and_whitespace_plates(self):
+        for invalid in ["", "   ", "\t\n"]:
+            with self.subTest(plate=repr(invalid)):
+                with self.assertRaises(ValueError):
+                    car(invalid)
+
+    def test_strip_whitespace_and_prevent_duplicate_tickets(self):
+        v1 = car("  KA01AA1111  ")
+        self.assertEqual(v1.plate, "KA01AA1111")
+        t1 = self.lot.park_vehicle(v1)
+        self.assertEqual(t1.plate, "KA01AA1111")
+
+        t2 = self.lot.park_vehicle(car("KA01AA1111"))
+        t3 = self.lot.park_vehicle(car("\tKA01AA1111\n"))
+        self.assertIs(t2, t1)
+        self.assertIs(t3, t1)
+        self.assertEqual(self.lot.status()["occupied"], 1)
+
+    def test_find_by_plate_normalization(self):
+        ticket = self.lot.park_vehicle(car("  DL01BB2222 "))
+        self.assertIs(self.lot.find_by_plate("DL01BB2222"), ticket)
+        self.assertIs(self.lot.find_by_plate("  DL01BB2222\t"), ticket)
+        self.assertIsNone(self.lot.find_by_plate(""))
+        self.assertIsNone(self.lot.find_by_plate("   "))
+
 
 if __name__ == "__main__":
     unittest.main()

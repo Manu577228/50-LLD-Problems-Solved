@@ -278,7 +278,7 @@ Contributions are welcome, and small ones count. Good first contributions:
 - 🐛 Fix a bug or improve naming and comments
 - 💡 Suggest a new problem by opening an issue
 
-**Steps:** fork the repo → create a branch → make your change → open a pull request describing what you changed and why.
+**Before you start**, [check the contribution guidelines](CONTRIBUTING.md), comment on the issue, and wait for a maintainer to assign it to you. Then fork the repo, create a branch, and open a pull request describing your change and how you tested it.
 
 Look for issues labelled **`good first issue`** and **`help wanted`**.
 

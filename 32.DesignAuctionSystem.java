@@ -102,11 +102,20 @@ public class AuctionSystem {
             Auction a = auctions.get(id);
             if (a == null) return "Auction not found.";
 
-            if (a.getHighestBidder() == null) {
-                return "No bids placed. Auction ended with no winner.";
-            }
+            a.lock.lock();
+            try {
+                if (a.isActive()) {
+                    return "Auction is still active.";
+                }
 
-            return "Winner: " + a.getHighestBidder() + " with bid " + a.getHighestBid();
+                if (a.getHighestBidder() == null) {
+                    return "No bids placed. Auction ended with no winner.";
+                }
+
+                return "Winner: " + a.getHighestBidder() + " with bid " + a.getHighestBid();
+            } finally {
+                a.lock.unlock();
+            }
         }
     }
 

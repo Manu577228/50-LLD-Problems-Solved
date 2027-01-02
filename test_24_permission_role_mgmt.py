@@ -37,6 +37,15 @@ class PermissionSystemTests(unittest.TestCase):
         self.assertFalse(self.system.check_user_permission("bob", "delete"))
         self.assertFalse(self.system.check_user_permission("bob", "super_sudo"))
 
+    def test_unknown_user_returns_false(self):
+        # Nonexistent user: no roles, must return False without raising.
+        self.assertFalse(self.system.check_user_permission("ghost", "delete"))
+
+    def test_user_with_no_roles_returns_false(self):
+        # User exists but has an empty role set; must return False without raising.
+        self.system.add_user("carol")
+        self.assertFalse(self.system.check_user_permission("carol", "delete"))
+
 
 if __name__ == "__main__":
     unittest.main()

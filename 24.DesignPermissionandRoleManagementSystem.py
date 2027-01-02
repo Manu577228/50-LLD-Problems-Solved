@@ -30,7 +30,7 @@ class PermissionSystem:
         for role in roles:
             if permission in self.role_permissions.get(role, []):
                 return True
-            return False
+        return False
         
     def display_user_access(self, username):
         if username not in self.user_roles:

@@ -71,6 +71,16 @@ class CouponManager:
     def create_coupon(self, cid, ctype, amount, days_valid, min_order, max_uses):
         expiry = datetime.datetime.now() + datetime.timedelta(days=days_valid)
 
+        if ctype not in ("percent", "flat"):
+            raise ValueError('Coupon type must be "percent" or "flat"')
+
+        if ctype == "percent":
+            if amount < 0 or amount > 100:
+                raise ValueError("Percentage must be between 0 and 100")
+        else:
+            if amount < 0:
+                raise ValueError("Flat discount amount must be non-negative")
+
         if ctype == "percent":
             strategy = PercentageDiscount(amount)
         elif ctype == "flat":

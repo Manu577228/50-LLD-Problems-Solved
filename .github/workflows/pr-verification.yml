@@ -50,6 +50,17 @@ jobs:
           while IFS= read -r file; do
             [ -f "$file" ] || continue
             echo "Checking $file"
+            # The vending machine test depends on package-private classes in its example.
+            # Compile both sources together and execute the regression test.
+            if [ "$file" = "Test07VendingMachine.java" ]; then
+              tmp=$(mktemp -d)
+              trap 'rm -rf "$tmp"' EXIT
+              javac -d "$tmp" 07.DesignAVendingMachine.java Test07VendingMachine.java
+              java -cp "$tmp" Test07VendingMachine
+              rm -rf "$tmp"
+              trap - EXIT
+              continue
+            fi
             tmp=$(mktemp -d)
             # This repository uses numbered filenames, sometimes containing public classes.
             class=$(sed -nE 's/.*public[[:space:]]+class[[:space:]]+([A-Za-z_][A-Za-z_0-9]*).*/\1/p' "$file" | head -n1)

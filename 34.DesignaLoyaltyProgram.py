@@ -58,6 +58,9 @@ class LoyaltyService:
         return pts
     
     def redeem_points(self, user_id, pts_required):
+        if pts_required <= 0:
+            raise ValueError("Points to redeem must be greater than zero")
+
         with self.lock:
             user = self.users[user_id]
             if user.deduct_points(pts_required):

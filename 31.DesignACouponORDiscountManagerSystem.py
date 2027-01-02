@@ -4,6 +4,7 @@
 # requirements, and then compute the final discounted amount.
 
 import datetime
+import math
 import threading
 
 
@@ -14,14 +15,29 @@ class DiscountStrategy:
 
 class PercentageDiscount:
     def __init__(self, percent):
+        if (
+            isinstance(percent, bool)
+            or not isinstance(percent, (int, float))
+            or not math.isfinite(percent)
+            or percent < 0
+            or percent > 100
+        ):
+            raise ValueError("Percent discount must be between 0 and 100.")
         self.percent = percent
 
     def apply(self, total):
-        return total - (total * self.percent / 100)
+        return max(0, total - (total * self.percent / 100))
 
 
 class FlatDiscount:
     def __init__(self, amount):
+        if (
+            isinstance(amount, bool)
+            or not isinstance(amount, (int, float))
+            or not math.isfinite(amount)
+            or amount < 0
+        ):
+            raise ValueError("Flat discount amount must be >= 0.")
         self.amount = amount
 
     def apply(self, total):
@@ -57,8 +73,10 @@ class CouponManager:
 
         if ctype == "percent":
             strategy = PercentageDiscount(amount)
-        else:
+        elif ctype == "flat":
             strategy = FlatDiscount(amount)
+        else:
+            raise ValueError(f"Invalid coupon type: {ctype!r}. Must be 'percent' or 'flat'.")
 
         coupon = Coupon(cid, strategy, expiry, min_order, max_uses)
         self.coupons[cid] = coupon
@@ -89,7 +107,7 @@ class CouponManager:
         with self.use_lock:
             c.current_uses += 1
 
-        discounted_total = c.strategy.apply(total)
+        discounted_total = max(0, c.strategy.apply(total))
 
         return True, "Apllied", discounted_total
 

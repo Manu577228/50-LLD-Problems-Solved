@@ -11,12 +11,15 @@ class PercentageDiscount implements DiscountStrategy {
     private final double percent;
 
     public PercentageDiscount(double percent) {
+        if (!Double.isFinite(percent) || percent < 0 || percent > 100) {
+            throw new IllegalArgumentException("Percent discount must be between 0 and 100.");
+        }
         this.percent = percent;
     }
 
     @Override
     public double apply(double total) {
-        return total - (total * percent / 100);
+        return Math.max(0, total - (total * percent / 100));
     }
 }
 
@@ -24,6 +27,9 @@ class FlatDiscount implements DiscountStrategy {
     private final double amount;
 
     public FlatDiscount(double amount) {
+        if (!Double.isFinite(amount) || amount < 0) {
+            throw new IllegalArgumentException("Flat discount amount must be >= 0.");
+        }
         this.amount = amount;
     }
 
@@ -72,9 +78,15 @@ class CouponManager {
 
         LocalDateTime expiry = LocalDateTime.now().plus(daysValid, ChronoUnit.DAYS);
 
-        DiscountStrategy strategy = type.equals("percent")
-                ? new PercentageDiscount(amount)
-                : new FlatDiscount(amount);
+        DiscountStrategy strategy;
+        if ("percent".equals(type)) {
+            strategy = new PercentageDiscount(amount);
+        } else if ("flat".equals(type)) {
+            strategy = new FlatDiscount(amount);
+        } else {
+            throw new IllegalArgumentException(
+                    "Invalid coupon type: " + type + ". Must be \"percent\" or \"flat\".");
+        }
 
         Coupon c = new Coupon(id, strategy, expiry, minOrder, maxUses);
         coupons.put(id, c);
@@ -103,7 +115,7 @@ class CouponManager {
 
         c.currentUses++;
 
-        double discounted = c.strategy.apply(total);
+        double discounted = Math.max(0, c.strategy.apply(total));
         return new Result(true, "Applied", discounted);
     }
 }

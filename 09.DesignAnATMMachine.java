@@ -103,17 +103,17 @@ class Account {
         return this.pin == enteredPin;
     }
 
-    public synchronized String deposit(int amt) {
-        if (amt <= 0) return "Invalid Amount";
+    public synchronized boolean deposit(int amt) {
+        if (amt <= 0) return false;
         balance += amt;
-        return "Deposited ₹" + amt + ". New Balance: ₹" + balance;
+        return true;
     }
 
-    public synchronized String withdraw(int amt) {
-        if (amt <= 0) return "Invalid Amount";
-        if (amt > balance) return "Insufficient Balance";
+    public synchronized boolean withdraw(int amt) {
+        if (amt <= 0) return false;
+        if (amt > balance) return false;
         balance -= amt;
-        return "Withdrew ₹" + amt + ". Remaining Balance: ₹" + balance;
+        return true;
     }
 
     public synchronized String getBalance() {
@@ -148,16 +148,33 @@ class ATM {
     }
 
     public synchronized String withdraw(Account acc, int amt) {
-        if (amt > totalCash) return "ATM out of cash.";
-        String result = acc.withdraw(amt);
-        if (result.contains("Withdrew")) totalCash -= amt;
-        return result;
+        if(amt<=0){
+            return "Invalid Amount";
+        }
+        if (amt > totalCash) {
+            return "ATM out of cash.";
+        }
+        boolean success=acc.withdraw(amt);
+        if (success){
+            totalCash -= amt;
+            return "Withdrew ₹" + amt + ". " + acc.getBalance();
+        } 
+        else{
+            return "Insufficient Balance";
+        }
+        
     }
 
     public synchronized String deposit(Account acc, int amt) {
-        String result = acc.deposit(amt);
-        if (result.contains("Deposited")) totalCash += amt;
-        return result;
+        boolean success = acc.deposit(amt);
+        if (success){
+            totalCash += amt; 
+            return "Deposited ₹" + amt + ". " + acc.getBalance();
+        } 
+        else{
+            return "Invalid Amount";
+        }
+        
     }
 
     public String checkBalance(Account acc) {
@@ -179,16 +196,19 @@ public class ATMMachineDemo {
         ATM atm = new ATM(10000);
         Account acc1 = new Account(1234, 1111, 5000);
         Account acc2 = new Account(5678, 2222, 3000);
+
         atm.addAccount(acc1);
         atm.addAccount(acc2);
 
         System.out.println("\n===== ATM MACHINE DEMO =====\n");
         System.out.print("Enter Account Number: ");
         int accNo = Integer.parseInt(br.readLine());
+
         System.out.print("Enter PIN: ");
         int pin = Integer.parseInt(br.readLine());
 
         Account user = atm.authenticate(accNo, pin);
+
         if (user != null) {
             System.out.println(atm.checkBalance(user));
             System.out.println(atm.withdraw(user, 1000));
@@ -204,8 +224,8 @@ public class ATMMachineDemo {
 
 ✅ Login Successful!
 Current Balance: ₹5000
-Withdrew ₹1000. Remaining Balance: ₹4000
-Deposited ₹2000. New Balance: ₹6000
+Withdrew ₹1000. Current Balance: ₹4000
+Deposited ₹2000. Current Balance: ₹6000
 Current Balance: ₹6000
 ATM Remaining Cash: 11000
 */
